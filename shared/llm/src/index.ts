@@ -1,13 +1,17 @@
 import { z } from "zod";
+import { anthropicChat } from "./anthropic.js";
 
 export { loadSoul } from "./soul.js";
 export { codeBuddyChat, codeBuddyChatJson, codeBuddyCallsRemaining } from "./codebuddy.js";
+export { anthropicChat } from "./anthropic.js";
 
-export type AgentRuntime = "openai" | "codebuddy";
+export type AgentRuntime = "openai" | "codebuddy" | "anthropic";
 
 export function agentRuntime(): AgentRuntime {
   const v = (process.env.AGENT_RUNTIME ?? "openai").toLowerCase();
-  return v === "codebuddy" ? "codebuddy" : "openai";
+  if (v === "codebuddy") return "codebuddy";
+  if (v === "anthropic") return "anthropic";
+  return "openai";
 }
 
 const DEFAULT_BASE_URL = "https://api.openai.com/v1";
@@ -56,6 +60,11 @@ export async function chat(
   opts: ChatOptions = {},
 ): Promise<string> {
   if (callsUsed >= DAILY_CAP) throw new RateLimitError(DAILY_CAP);
+
+  if (agentRuntime() === "anthropic") {
+    callsUsed += 1;
+    return anthropicChat(messages, opts);
+  }
 
   const baseUrl = process.env.LLM_BASE_URL ?? DEFAULT_BASE_URL;
   const apiKey = process.env.LLM_API_KEY;
@@ -106,11 +115,13 @@ export async function chatJson<T>(
   opts: Omit<ChatOptions, "responseFormat"> = {},
 ): Promise<T> {
   const raw = await chat(messages, { ...opts, responseFormat: "json_object" });
+  // Strip markdown code fences (handles leading whitespace and missing closing fence)
+  const stripped = raw.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();
   let data: unknown;
   try {
-    data = JSON.parse(raw);
+    data = JSON.parse(stripped);
   } catch {
-    throw new Error(`LLM did not return JSON: ${raw.slice(0, 200)}`);
+    throw new Error(`LLM did not return valid JSON. Response truncated or malformed: ${stripped.slice(0, 300)}`);
   }
   return schema.parse(data);
 }

@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Interaction Designer — Operating Console</title>
+    <style>
+      :root {
+        --bg: #0b0d10;
+        --panel: #14171c;
+        --panel-2: #1c2026;
+        --panel-3: #232831;
+        --border: #2a2f37;
+        --text: #e7ebf0;
+        --muted: #8a93a0;
+        --accent: #6A30C9;
+        --accent-hover: #7d44dc;
+        --ok: #7ee787;
+        --warn: #f0b76b;
+        --err: #ff7b72;
+        --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; line-height: 1.55; }
+      .wrap { max-width: 1100px; margin: 0 auto; padding: 32px 24px 80px; }
+      .brand { display: flex; align-items: center; margin-bottom: 22px; }
+      .brand svg { height: 26px; width: auto; display: block; }
+      header { margin-bottom: 28px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+      .h-left { flex: 1; min-width: 260px; }
+      .tag { display: inline-block; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+      h1 { margin: 0 0 4px; font-size: 28px; font-weight: 600; }
+      .subtitle { color: var(--muted); font-size: 14px; }
+      .endpoint-badge { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+      .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+      .panel-title { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 14px; }
+
+      .field-label { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 6px; }
+      .field-row { margin-bottom: 14px; }
+      input[type="text"], select, textarea { width: 100%; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 14px; padding: 10px 12px; outline: none; font-family: inherit; transition: border-color 120ms; }
+      input[type="text"]:focus, select:focus, textarea:focus { border-color: var(--accent); }
+      textarea { resize: vertical; min-height: 180px; font-family: var(--mono); font-size: 13px; line-height: 1.5; }
+      .upload-zone { position: relative; border: 2px dashed var(--border); border-radius: 8px; padding: 20px; text-align: center; cursor: pointer; transition: border-color 120ms, background 120ms; background: var(--panel-2); margin-bottom: 10px; }
+      .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(106,48,201,0.06); }
+      .upload-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+      .upload-zone .upload-icon { font-size: 24px; margin-bottom: 6px; }
+      .upload-zone .upload-label { font-size: 13px; color: var(--muted); }
+      .upload-zone .upload-label strong { color: var(--accent); }
+      .upload-status { font-size: 12px; font-family: var(--mono); color: var(--muted); margin-bottom: 8px; min-height: 16px; }
+      .upload-status.ok { color: var(--ok); } .upload-status.err { color: var(--err); }
+      .or-divider { display: flex; align-items: center; gap: 10px; margin: 10px 0; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+      .or-divider::before, .or-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+      select { appearance: none; cursor: pointer; }
+      .doc-type-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+      @media (max-width: 600px) { .doc-type-row { grid-template-columns: 1fr; } }
+
+      .run-area { display: flex; justify-content: flex-end; margin-top: 14px; }
+      button.primary { padding: 11px 22px; background: var(--accent); color: white; border: 0; border-radius: 8px; font-weight: 600; font-size: 14px; cursor: pointer; transition: background 120ms; }
+      button.primary:hover { background: var(--accent-hover); }
+      button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+      .status { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 14px; min-height: 16px; }
+      .status.err { color: var(--err); } .status.ok { color: var(--ok); }
+
+      .empty { color: var(--muted); font-size: 14px; padding: 64px 16px; text-align: center; background: var(--panel-2); border: 1px dashed var(--border); border-radius: 8px; }
+      .loading { color: var(--muted); font-size: 14px; padding: 64px 16px; text-align: center; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; }
+      .loading::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite ease-in-out; }
+      @keyframes pulse { 0%,100% { opacity: 0.3; } 50% { opacity: 1; } }
+
+      .result { display: none; }
+      .result.show { display: block; }
+
+      /* Section label */
+      .section-label { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin: 20px 0 10px; }
+
+      /* Problem statement */
+      .problem-statement { font-size: 15px; font-style: italic; color: var(--text); background: var(--panel-2); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 14px 18px; margin-bottom: 20px; line-height: 1.65; }
+
+      /* Challenges */
+      .challenges { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+      .challenge-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+      .challenge-header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+      .severity-badge { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; }
+      .severity-badge.critical { background: rgba(255,123,114,0.15); color: var(--err); border: 1px solid rgba(255,123,114,0.35); }
+      .severity-badge.major    { background: rgba(240,183,107,0.15); color: var(--warn); border: 1px solid rgba(240,183,107,0.35); }
+      .severity-badge.minor    { background: rgba(138,147,160,0.15); color: var(--muted); border: 1px solid rgba(138,147,160,0.35); }
+      .challenge-text { font-size: 14px; font-weight: 600; color: var(--text); }
+      .challenge-rationale { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.55; }
+
+      /* DRP */
+      .drp { display: flex; flex-direction: column; gap: 14px; }
+
+      /* DRP Header */
+      .drp-header { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+      @media (max-width: 600px) { .drp-header { grid-template-columns: 1fr; } }
+      .drp-header-field { font-size: 13px; }
+      .drp-header-field .lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 2px; }
+      .drp-header-field .val { color: var(--text); }
+
+      /* Generic DRP section card */
+      .drp-section { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+      .drp-section-title { font-size: 13px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 12px; }
+      .drp-section p { margin: 0 0 8px; font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+      .drp-section ul { margin: 4px 0 0; padding-left: 18px; }
+      .drp-section li { font-size: 13px; color: var(--muted); margin-bottom: 4px; line-height: 1.55; }
+
+      /* Objective cards */
+      .objective-card { background: var(--panel-3); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; margin-bottom: 10px; }
+      .objective-card:last-child { margin-bottom: 0; }
+      .objective-title { font-size: 13.5px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+
+      /* Hypothesis cluster */
+      .hypothesis-cluster { background: var(--panel-3); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; margin-bottom: 10px; }
+      .hypothesis-cluster:last-child { margin-bottom: 0; }
+      .cluster-num { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); margin-bottom: 6px; }
+      .cluster-sub { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 8px 0 4px; }
+      .hmw-pill { display: inline-block; background: rgba(106,48,201,0.15); border: 1px solid rgba(106,48,201,0.3); color: #c4a0f5; border-radius: 6px; font-size: 12px; padding: 4px 10px; margin: 3px 3px 0 0; line-height: 1.4; }
+
+      /* Method cards */
+      .method-card { background: var(--panel-3); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; margin-bottom: 8px; display: flex; gap: 12px; align-items: flex-start; }
+      .method-card:last-child { margin-bottom: 0; }
+      .priority-badge { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 999px; flex-shrink: 0; }
+      .priority-badge.P0 { background: rgba(126,231,135,0.15); color: var(--ok); border: 1px solid rgba(126,231,135,0.35); }
+      .priority-badge.P1 { background: rgba(240,183,107,0.15); color: var(--warn); border: 1px solid rgba(240,183,107,0.35); }
+      .priority-badge.P2 { background: rgba(138,147,160,0.15); color: var(--muted); border: 1px solid rgba(138,147,160,0.35); }
+      .method-body .method-name { font-size: 13.5px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+      .method-body .method-rationale { font-size: 13px; color: var(--muted); line-height: 1.55; }
+
+      /* Participant cards */
+      .participant-card { background: var(--panel-3); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; margin-bottom: 8px; }
+      .participant-card:last-child { margin-bottom: 0; }
+      .participant-segment { font-size: 13.5px; font-weight: 600; color: var(--text); margin-bottom: 8px; }
+      .participant-row { display: grid; grid-template-columns: 60px 1fr; gap: 6px; margin-bottom: 4px; font-size: 12.5px; }
+      .participant-row .lbl { color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 10px; letter-spacing: 0.06em; padding-top: 2px; }
+      .participant-row .val { color: var(--muted); line-height: 1.5; }
+
+      /* Timeline */
+      .timeline { display: flex; flex-direction: column; gap: 8px; }
+      .timeline-phase { background: var(--panel-3); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; display: flex; gap: 14px; }
+      .timeline-period { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); min-width: 70px; padding-top: 2px; flex-shrink: 0; }
+      .timeline-activities { font-size: 13px; color: var(--muted); }
+      .timeline-activities li { margin-bottom: 3px; }
+
+      /* OOS chips */
+      .oos-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+      .oos-chip { font-size: 11px; padding: 3px 10px; border-radius: 999px; background: rgba(255,123,114,0.1); color: var(--err); border: 1px solid rgba(255,123,114,0.25); }
+
+      details.raw, details.soul { margin-top: 16px; }
+      details.raw summary, details.soul summary { cursor: pointer; color: var(--muted); font-size: 12px; padding: 6px 0; font-family: var(--mono); }
+      details.raw[open] summary, details.soul[open] summary { color: var(--text); }
+      details.raw pre { margin: 8px 0 0; white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: 12px; color: var(--text); background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 12px; max-height: 320px; overflow: auto; }
+      .soul-body { margin-top: 8px; max-height: 380px; overflow: auto; padding: 14px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; }
+      footer { margin-top: 32px; color: var(--muted); font-size: 12px; font-family: var(--mono); }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="brand" aria-label="FORU">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 24" fill="none">
+          <path fill="url(#foru_svg__a)" d="M15.324 6.315q-2.742 4.679-5.486 9.356a1.425 1.425 0 0 0 1.23 2.146h9.314c.514 0 .99.272 1.25.715a1.348 1.348 0 0 1-1.16 2.033l-14.105.012a1.516 1.516 0 0 1-1.307-2.284l9.403-15.975c.3-.51.3-1.14-.001-1.65a1.36 1.36 0 0 0-2.348.008L.22 21.079a1.6 1.6 0 0 0 1.386 2.406l23.922-.034a1.34 1.34 0 0 0 1.151-2.021L17.73 6.31a1.396 1.396 0 0 0-2.405.004zm-1.303 7.809q1.027-1.73 2.057-3.459a.53.53 0 0 1 .912.002l2.015 3.436a.52.52 0 0 1-.45.784l-4.108-.011a.498.498 0 0 1-.426-.753"/>
+          <g fill="#fff">
+            <path d="M43.603 5.842c-.236-.231-.552-.349-.935-.352L32.36 5.425h-.01c-.365 0-.678.122-.93.363q-.385.37-.39.95l-.096 15.441c-.003.37.124.688.375.943.252.254.568.386.938.388h.01c.366 0 .68-.127.933-.376.254-.251.386-.568.388-.938l.041-6.57 6.41.04h.012q.57 0 .93-.34a1.18 1.18 0 0 0 .365-.881 1.18 1.18 0 0 0-.356-.888c-.236-.23-.552-.349-.935-.352l-6.41-.04.033-5.271 8.986.056c.384 0 .7-.108.938-.326q.364-.335.368-.873c.002-.372-.118-.678-.356-.91zM103.17.505a.63.63 0 0 0-.499-.229.63.63 0 0 0-.499.23.75.75 0 0 0-.156.487V4.57q0 .287.151.479c.12.152.3.237.504.237a.63.63 0 0 0 .51-.244.76.76 0 0 0 .145-.473V.992a.75.75 0 0 0-.156-.488zM99.184.448a.62.62 0 0 0-.556-.277.64.64 0 0 0-.47.28l-2.34 3.99a.66.66 0 0 0 .018.601c.166.287.482.314.507.316h3.974l.738-.009a.58.58 0 0 0 .506-.302l.01-.02a.66.66 0 0 0 .02-.511L99.184.449zm.352 3.658q-.877-.001-1.752-.004a.212.212 0 0 1-.182-.321l.877-1.476a.226.226 0 0 1 .39 0l.859 1.467a.222.222 0 0 1-.192.334M59.496 7.929a8.7 8.7 0 0 0-2.908-1.923c-1.114-.453-2.363-.683-3.711-.683-1.349 0-2.602.23-3.723.683a8.5 8.5 0 0 0-2.908 1.924 8.8 8.8 0 0 0-1.888 2.93c-.445 1.121-.67 2.373-.67 3.723s.225 2.606.67 3.733a8.7 8.7 0 0 0 1.889 2.942 8.5 8.5 0 0 0 2.907 1.924c1.122.453 2.374.683 3.723.683s2.597-.23 3.711-.683a8.7 8.7 0 0 0 2.908-1.923 8.7 8.7 0 0 0 1.9-2.943c.446-1.128.672-2.385.672-3.733s-.226-2.6-.671-3.723a8.7 8.7 0 0 0-1.9-2.93zm-6.619 13.518c-.966 0-1.865-.177-2.671-.526a6.3 6.3 0 0 1-2.1-1.451 6.7 6.7 0 0 1-1.374-2.18 7.4 7.4 0 0 1-.492-2.71c0-.968.166-1.879.492-2.711a6.7 6.7 0 0 1 1.375-2.18 6.2 6.2 0 0 1 2.098-1.44c.807-.34 1.707-.513 2.672-.513s1.865.173 2.672.514a6.3 6.3 0 0 1 2.11 1.44 6.4 6.4 0 0 1 1.374 2.178c.32.832.481 1.744.481 2.71s-.161 1.88-.481 2.712a6.4 6.4 0 0 1-1.373 2.177 6.5 6.5 0 0 1-2.112 1.452c-.808.348-1.706.525-2.671.525zM74.13 16.125l.112-.055a5.3 5.3 0 0 0 2.117-1.943c.505-.824.762-1.777.762-2.83 0-1.129-.256-2.134-.761-2.99a5.4 5.4 0 0 0-2.116-2.022c-.898-.488-1.94-.735-3.099-.735H67.04q-.555.001-.938.37c-.254.245-.383.566-.383.952v15.44c0 .37.128.687.381.94q.383.382.94.382c.37 0 .707-.129.953-.384.244-.253.369-.568.369-.937v-5.544h2.783q.176 0 .347-.006l3.872 6.236q.201.328.498.483.291.151.644.152.812-.001 1.147-.656c.22-.43.18-.894-.12-1.377zm.437-4.828c0 .579-.146 1.102-.435 1.558a2.96 2.96 0 0 1-1.2 1.07c-.511.255-1.112.384-1.787.384h-2.783V8.012h2.783c.672 0 1.273.14 1.783.417.507.276.912.665 1.203 1.158.29.494.437 1.07.437 1.71M94.96 5.923q-.36-.372-.941-.373c-.386 0-.685.125-.938.37-.255.245-.384.566-.384.952v10.651c0 .79-.203 1.498-.605 2.103-.402.608-.968 1.09-1.68 1.435-.715.346-1.55.522-2.483.522-.932 0-1.831-.176-2.577-.522-.742-.345-1.33-.828-1.747-1.436-.415-.605-.626-1.312-.626-2.102V6.872c0-.385-.124-.706-.37-.951-.246-.246-.567-.37-.951-.37a1.28 1.28 0 0 0-.938.368c-.255.246-.384.567-.384.953v10.651c0 1.253.326 2.383.97 3.36.641.974 1.546 1.746 2.688 2.294 1.14.546 2.463.823 3.936.823s2.714-.277 3.823-.823c1.112-.548 1.994-1.321 2.62-2.296.627-.976.946-2.106.946-3.358V6.872q0-.58-.358-.95z"/>
+          </g>
+          <defs>
+            <linearGradient id="foru_svg__a" x1="0" x2="26.868" y1="11.743" y2="11.743" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#3E198B"/><stop offset="0.37" stop-color="#9047EF"/>
+              <stop offset="0.82" stop-color="#DD99F8"/><stop offset="1" stop-color="#F7CAFB"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+
+      <header>
+        <div class="h-left">
+          <div class="tag">Archetype F</div>
+          <h1>Interaction Designer</h1>
+          <div class="subtitle">Design Research Plan generator · Problem validation</div>
+        </div>
+        <div class="h-right">
+          <span class="endpoint-badge" id="health-badge">● connecting…</span>
+        </div>
+      </header>
+
+      <section class="panel">
+        <h2 class="panel-title">Document input</h2>
+        <div class="doc-type-row">
+          <div class="field-row">
+            <div class="field-label">Document title</div>
+            <input type="text" id="doc-title" placeholder="e.g. PRD: Trader Portfolio Dashboard v2" />
+          </div>
+          <div class="field-row">
+            <div class="field-label">Document type</div>
+            <select id="doc-type">
+              <option value="PRD">PRD — Product Requirements Document</option>
+              <option value="BRD">BRD — Business Requirements Document</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field-label">Upload PDF</div>
+          <div class="upload-zone" id="upload-zone">
+            <input type="file" id="pdf-input" accept="application/pdf,.pdf" />
+            <div class="upload-icon">📄</div>
+            <div class="upload-label">Drop a PDF here or <strong>click to browse</strong></div>
+          </div>
+          <div class="upload-status" id="upload-status"></div>
+          <div class="or-divider">or paste text manually</div>
+          <div class="field-label">Document content</div>
+          <textarea id="doc-content" placeholder="Paste the full PRD or BRD text here…"></textarea>
+        </div>
+        <div class="run-area">
+          <button id="run-btn" class="primary" type="button">Generate &amp; Download PDF</button>
+        </div>
+        <div id="status" class="status"></div>
+      </section>
+
+      <section class="panel" style="margin-top: 20px;">
+        <h2 class="panel-title">Output</h2>
+        <div id="empty" class="empty">Upload a PDF or paste document content, then click Generate &amp; Download PDF.</div>
+        <div id="loading" class="loading" style="display:none">Analysing document and generating Design Research Plan…</div>
+        <div id="error-block" class="empty" style="display:none; color: var(--err); border-color: rgba(255,123,114,0.35);"></div>
+        <div id="success-block" style="display:none; padding: 24px; text-align:center; color: var(--ok); font-size:15px; background: var(--panel-2); border-radius: 8px;">
+          ✓ PDF downloaded successfully.
+        </div>
+      </section>
+
+      <section class="panel" id="ui-panel" style="margin-top: 20px; display:none;">
+        <h2 class="panel-title">UI Mockup — Visual Designer</h2>
+        <div id="ui-loading" class="loading" style="display:none">Visual Designer is generating the UI mockup…</div>
+        <div id="ui-error" class="empty" style="display:none; color: var(--err); border-color: rgba(255,123,114,0.35);"></div>
+        <div id="ui-offline" class="empty" style="display:none; color: var(--warn); border-color: rgba(240,183,107,0.35);">
+          Visual Designer (Archetype G) is not running.<br>
+          <span style="font-size:12px; font-family: var(--mono);">Open a new terminal → cd archetypes/G-visual-designer → npm run dev</span>
+        </div>
+        <iframe id="ui-frame" style="display:none; width:100%; height:780px; border:1px solid var(--border); border-radius:8px; background:white;"></iframe>
+
+        <div id="rationale-block" style="display:none; margin-top: 16px;">
+          <div class="section-label">Design Rationale</div>
+          <div id="rationale-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+        </div>
+      </section>
+
+      <details class="soul">
+        <summary>View SOUL (the persona running this agent)</summary>
+        <div class="soul-body" id="soul">loading…</div>
+      </details>
+
+      <footer>
+        Endpoints — <code>POST /invoke</code> · <code>POST /parse-pdf</code> · <code>/mcp</code> · <code>GET /soul</code> · <code>GET /health</code>
+      </footer>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+
+      function setStatus(text, kind) {
+        const el = $("status");
+        el.textContent = text;
+        el.className = "status" + (kind ? " " + kind : "");
+      }
+      function showEmpty()   { $("empty").style.display=""; $("loading").style.display="none"; $("error-block").style.display="none"; $("success-block").style.display="none"; }
+      function showLoading() { $("empty").style.display="none"; $("loading").style.display=""; $("error-block").style.display="none"; $("success-block").style.display="none"; }
+      function showError(m)  { $("empty").style.display="none"; $("loading").style.display="none"; $("error-block").style.display=""; $("error-block").textContent=m; $("success-block").style.display="none"; }
+      function showSuccess() { $("empty").style.display="none"; $("loading").style.display="none"; $("error-block").style.display="none"; $("success-block").style.display=""; }
+
+      // Store last DRP markdown for chaining to Visual Designer
+      let lastDrpMarkdown = "";
+
+      async function generatePdf(title, content, docType) {
+        const res = await fetch("/generate-pdf", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ documentTitle: title, documentContent: content, documentType: docType }),
+        });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+          throw new Error(body.error ?? `HTTP ${res.status}`);
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        const disp = res.headers.get("Content-Disposition") ?? "";
+        const match = disp.match(/filename="([^"]+)"/);
+        a.download = match ? match[1] : "DRP.pdf";
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      async function generateUi(title, drpMarkdown) {
+        $("ui-panel").style.display = "";
+        $("ui-loading").style.display = "";
+        $("ui-error").style.display = "none";
+        $("ui-offline").style.display = "none";
+        $("ui-frame").style.display = "none";
+        $("rationale-block").style.display = "none";
+
+        try {
+          const res = await fetch("/generate-ui", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ projectTitle: title, drpMarkdown }),
+          });
+          const data = await res.json();
+          $("ui-loading").style.display = "none";
+          if (res.status === 503) {
+            $("ui-offline").style.display = "";
+            return;
+          }
+          if (!res.ok) {
+            $("ui-error").style.display = "";
+            $("ui-error").textContent = data.error ?? `HTTP ${res.status}`;
+            return;
+          }
+          // Render mockup in iframe
+          const frame = $("ui-frame");
+          frame.style.display = "";
+          frame.srcdoc = data.html;
+
+          // Render rationale
+          const rationale = data.rationale ?? [];
+          if (rationale.length) {
+            const list = $("rationale-list");
+            list.innerHTML = "";
+            for (const item of rationale) {
+              const card = document.createElement("div");
+              card.style.cssText = "background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:14px 16px;";
+              card.innerHTML = `
+                <div style="font-size:13.5px;font-weight:600;color:var(--text);margin-bottom:4px;">${esc(item.decision)}</div>
+                <div style="font-size:13px;color:var(--muted);line-height:1.55;">${esc(item.reason)}</div>`;
+              list.appendChild(card);
+            }
+            $("rationale-block").style.display = "";
+          }
+        } catch (err) {
+          $("ui-loading").style.display = "none";
+          $("ui-error").style.display = "";
+          $("ui-error").textContent = String(err);
+        }
+      }
+
+      async function run() {
+        const title = $("doc-title").value.trim();
+        const content = $("doc-content").value.trim();
+        const docType = $("doc-type").value;
+        if (!title || !content) { setStatus("Document title and content are required.", "err"); return; }
+
+        $("run-btn").disabled = true;
+        showLoading();
+        setStatus("Generating Design Research Plan PDF…");
+        const t0 = performance.now();
+
+        try {
+          // Step 1: generate PDF (also calls LLM for markdown)
+          // We re-call /generate-pdf which internally calls the LLM again.
+          // Run PDF and UI generation in parallel — UI uses the raw doc content as DRP seed.
+          const drpSeed = `# ${title}\n\n${content}`;
+          lastDrpMarkdown = drpSeed;
+
+          await generatePdf(title, content, docType);
+          const dur = ((performance.now() - t0) / 1000).toFixed(1);
+          showSuccess();
+          setStatus(`PDF downloaded in ${dur}s — generating UI mockup…`, "ok");
+
+          // Step 2: chain to Visual Designer in background
+          generateUi(title, lastDrpMarkdown);
+        } catch (err) {
+          showError(String(err));
+          setStatus("Error", "err");
+        } finally {
+          $("run-btn").disabled = false;
+        }
+      }
+
+      $("run-btn").addEventListener("click", run);
+
+      // PDF upload
+      const uploadZone = $("upload-zone");
+      const pdfInput = $("pdf-input");
+
+      function setUploadStatus(text, kind) {
+        const el = $("upload-status");
+        el.textContent = text;
+        el.className = "upload-status" + (kind ? " " + kind : "");
+      }
+
+      async function processPdf(file) {
+        if (!file || file.type !== "application/pdf" && !file.name.endsWith(".pdf")) {
+          setUploadStatus("Please select a PDF file.", "err");
+          return;
+        }
+        setUploadStatus(`Parsing ${file.name}…`);
+        try {
+          const buf = await file.arrayBuffer();
+          const res = await fetch("/parse-pdf", {
+            method: "POST",
+            headers: { "Content-Type": "application/pdf" },
+            body: buf,
+          });
+          const json = await res.json();
+          if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
+          $("doc-content").value = json.text;
+          if (!$("doc-title").value.trim()) {
+            $("doc-title").value = file.name.replace(/\.pdf$/i, "");
+          }
+          setUploadStatus(`✓ Extracted ${json.pages} page(s) from ${file.name}`, "ok");
+        } catch (err) {
+          setUploadStatus(`Failed: ${err.message}`, "err");
+        }
+      }
+
+      pdfInput.addEventListener("change", (e) => {
+        if (e.target.files[0]) processPdf(e.target.files[0]);
+      });
+
+      uploadZone.addEventListener("dragover", (e) => { e.preventDefault(); uploadZone.classList.add("drag"); });
+      uploadZone.addEventListener("dragleave", () => uploadZone.classList.remove("drag"));
+      uploadZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        uploadZone.classList.remove("drag");
+        if (e.dataTransfer.files[0]) processPdf(e.dataTransfer.files[0]);
+      });
+
+      fetch("/health").then(r => r.json())
+        .then(j => ($("health-badge").innerHTML = `<span style="color:var(--ok)">●</span> ${j.role}`))
+        .catch(() => ($("health-badge").innerHTML = '<span style="color:var(--err)">●</span> offline'));
+
+      fetch("/soul").then(r => r.text())
+        .then(t => ($("soul").textContent = t))
+        .catch(() => ($("soul").textContent = "(failed to load SOUL.md)"));
+    </script>
+  </body>
+</html>

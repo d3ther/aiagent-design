@@ -1,0 +1,23 @@
+{
+  "name": "@foru-workshop/archetype-f",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/handler.ts",
+  "scripts": {
+    "dev": "tsx watch --env-file=../../.env --env-file=.env src/server.ts",
+    "start": "tsx --env-file=../../.env --env-file=.env src/server.ts"
+  },
+  "dependencies": {
+    "@foru-workshop/contracts": "*",
+    "@foru-workshop/llm": "*",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "pdf-parse": "^1.1.1",
+    "pdfkit": "^0.18.0",
+    "zod": "^3.22.0"
+  },
+  "devDependencies": {
+    "@types/pdf-parse": "^1.1.4",
+    "@types/pdfkit": "^0.17.6"
+  }
+}

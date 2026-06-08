@@ -4,6 +4,7 @@ export * as B from "./customer-success.js";
 export * as C from "./strategist.js";
 export * as D from "./operations.js";
 export * as E from "./trader.js";
+export * as InteractionDesigner from "./interaction-designer.js";
 
 import type { z } from "zod";
 import * as A from "./research.js";
