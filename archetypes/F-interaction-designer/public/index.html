@@ -225,22 +225,6 @@
         </div>
       </section>
 
-      <section class="panel" id="ui-panel" style="margin-top: 20px; display:none;">
-        <h2 class="panel-title">UI Mockup — Visual Designer</h2>
-        <div id="ui-loading" class="loading" style="display:none">Visual Designer is generating the UI mockup…</div>
-        <div id="ui-error" class="empty" style="display:none; color: var(--err); border-color: rgba(255,123,114,0.35);"></div>
-        <div id="ui-offline" class="empty" style="display:none; color: var(--warn); border-color: rgba(240,183,107,0.35);">
-          Visual Designer (Archetype G) is not running.<br>
-          <span style="font-size:12px; font-family: var(--mono);">Open a new terminal → cd archetypes/G-visual-designer → npm run dev</span>
-        </div>
-        <iframe id="ui-frame" style="display:none; width:100%; height:780px; border:1px solid var(--border); border-radius:8px; background:white;"></iframe>
-
-        <div id="rationale-block" style="display:none; margin-top: 16px;">
-          <div class="section-label">Design Rationale</div>
-          <div id="rationale-list" style="display:flex; flex-direction:column; gap:10px;"></div>
-        </div>
-      </section>
-
       <details class="soul">
         <summary>View SOUL (the persona running this agent)</summary>
         <div class="soul-body" id="soul">loading…</div>
@@ -264,9 +248,6 @@
       function showError(m)  { $("empty").style.display="none"; $("loading").style.display="none"; $("error-block").style.display=""; $("error-block").textContent=m; $("success-block").style.display="none"; }
       function showSuccess() { $("empty").style.display="none"; $("loading").style.display="none"; $("error-block").style.display="none"; $("success-block").style.display=""; }
 
-      // Store last DRP markdown for chaining to Visual Designer
-      let lastDrpMarkdown = "";
-
       async function generatePdf(title, content, docType) {
         const res = await fetch("/generate-pdf", {
           method: "POST",
@@ -288,58 +269,6 @@
         URL.revokeObjectURL(url);
       }
 
-      async function generateUi(title, drpMarkdown) {
-        $("ui-panel").style.display = "";
-        $("ui-loading").style.display = "";
-        $("ui-error").style.display = "none";
-        $("ui-offline").style.display = "none";
-        $("ui-frame").style.display = "none";
-        $("rationale-block").style.display = "none";
-
-        try {
-          const res = await fetch("/generate-ui", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ projectTitle: title, drpMarkdown }),
-          });
-          const data = await res.json();
-          $("ui-loading").style.display = "none";
-          if (res.status === 503) {
-            $("ui-offline").style.display = "";
-            return;
-          }
-          if (!res.ok) {
-            $("ui-error").style.display = "";
-            $("ui-error").textContent = data.error ?? `HTTP ${res.status}`;
-            return;
-          }
-          // Render mockup in iframe
-          const frame = $("ui-frame");
-          frame.style.display = "";
-          frame.srcdoc = data.html;
-
-          // Render rationale
-          const rationale = data.rationale ?? [];
-          if (rationale.length) {
-            const list = $("rationale-list");
-            list.innerHTML = "";
-            for (const item of rationale) {
-              const card = document.createElement("div");
-              card.style.cssText = "background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:14px 16px;";
-              card.innerHTML = `
-                <div style="font-size:13.5px;font-weight:600;color:var(--text);margin-bottom:4px;">${esc(item.decision)}</div>
-                <div style="font-size:13px;color:var(--muted);line-height:1.55;">${esc(item.reason)}</div>`;
-              list.appendChild(card);
-            }
-            $("rationale-block").style.display = "";
-          }
-        } catch (err) {
-          $("ui-loading").style.display = "none";
-          $("ui-error").style.display = "";
-          $("ui-error").textContent = String(err);
-        }
-      }
-
       async function run() {
         const title = $("doc-title").value.trim();
         const content = $("doc-content").value.trim();
@@ -352,19 +281,10 @@
         const t0 = performance.now();
 
         try {
-          // Step 1: generate PDF (also calls LLM for markdown)
-          // We re-call /generate-pdf which internally calls the LLM again.
-          // Run PDF and UI generation in parallel — UI uses the raw doc content as DRP seed.
-          const drpSeed = `# ${title}\n\n${content}`;
-          lastDrpMarkdown = drpSeed;
-
           await generatePdf(title, content, docType);
           const dur = ((performance.now() - t0) / 1000).toFixed(1);
           showSuccess();
-          setStatus(`PDF downloaded in ${dur}s — generating UI mockup…`, "ok");
-
-          // Step 2: chain to Visual Designer in background
-          generateUi(title, lastDrpMarkdown);
+          setStatus(`PDF downloaded in ${dur}s`, "ok");
         } catch (err) {
           showError(String(err));
           setStatus("Error", "err");
